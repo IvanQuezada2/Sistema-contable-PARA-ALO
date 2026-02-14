@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Contable Profesional</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</head>
+<body>
+    <header>
+        <div class="header-content">
+            <div class="logo">
+                <h1>💼 Sistema Contable</h1>
+                <span class="subtitle">Gestión Financiera Profesional</span>
+            </div>
+            <div class="actions">
+                <button onclick="exportarDatos()" class="btn-secondary">
+                    <span class="icon">📤</span> Exportar
+                </button>
+                <button onclick="importarDatos()" class="btn-secondary">
+                    <span class="icon">📥</span> Importar
+                </button>
+                <button onclick="mostrarArqueoCaja()" class="btn-secondary">
+                    <span class="icon">💰</span> Arqueo de Caja
+                </button>
+                <button onclick="resetearDatos()" class="btn-danger">
+                    <span class="icon">🔄</span> Resetear
+                </button>
+            </div>
+        </div>
+        <div id="save-indicator" class="save-indicator">
+            <span class="icon">💾</span> Datos guardados automáticamente
+        </div>
+    </header>
+
+    <main>
+        <div class="container">
+            <!-- Sección de Registro -->
+            <section class="card registro">
+                <div class="card-header">
+                    <h2>➕ Registrar Transacción</h2>
+                    <div class="card-badge" id="transactions-count">0 transacciones</div>
+                </div>
+                <form id="transaction-form" class="transaction-form">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="fecha" class="form-label">📅 Fecha</label>
+                            <input type="date" id="fecha" class="form-input" required>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="cuenta" class="form-label">🏦 Cuenta</label>
+                            <select id="cuenta" class="form-select" required>
+                                <option value="">Seleccione una cuenta</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="cargo" class="form-label">💵 Cargo</label>
+                            <input type="number" id="cargo" class="form-input" step="0.01" min="0" placeholder="0.00">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="abono" class="form-label">📝 Abono</label>
+                            <input type="number" id="abono" class="form-input" step="0.01" min="0" placeholder="0.00">
+                        </div>
+                        
+                        <div class="form-group full-width">
+                            <label for="concepto" class="form-label">📋 Concepto</label>
+                            <input type="text" id="concepto" class="form-input" placeholder="Descripción de la transacción...">
+                        </div>
+                    </div>
+                    
+                    <div class="form-actions">
+                        <button type="submit" class="btn-primary">
+                            <span class="icon">✅</span> Agregar Transacción
+                        </button>
+                        <div class="form-hint">
+                            💡 Ingrese solo Cargo o Abono, no ambos
+                        </div>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Balance General -->
+            <section class="card balance">
+                <div class="card-header">
+                    <h2>⚖ Balance General</h2>
+                    <div class="card-badge" id="balance-status">Cargando...</div>
+                </div>
+                <div class="balance-container">
+                    <div class="balance-column">
+                        <div class="balance-header activo">
+                            <h3>🟢 ACTIVO</h3>
+                        </div>
+                        <div id="activo-container" class="cuenta-list"></div>
+                        <div class="balance-total activo">
+                            <span>Total Activo:</span>
+                            <span id="total-activo">$0.00</span>
+                        </div>
+                    </div>
+                    
+                    <div class="balance-column">
+                        <div class="balance-header pasivo">
+                            <h3>🔴 PASIVO</h3>
+                        </div>
+                        <div id="pasivo-container" class="cuenta-list"></div>
+                        
+                        <div class="balance-header capital">
+                            <h3>🔵 CAPITAL</h3>
+                        </div>
+                        <div id="capital-container" class="cuenta-list"></div>
+                        
+                        <div class="balance-total pasivo-capital">
+                            <span>Total Pasivo + Capital:</span>
+                            <span id="total-pasivo-capital">$0.00</span>
+                        </div>
+                    </div>
+                </div>
+                <div id="balance-check" class="balance-check"></div>
+            </section>
+
+            <!-- Historial -->
+            <section class="card historial">
+                <div class="card-header">
+                    <h2>📊 Historial de Transacciones</h2>
+                    <div class="card-actions">
+                        <button onclick="limpiarFiltros()" class="btn-small">🧹 Limpiar filtros</button>
+                    </div>
+                </div>
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Cuenta</th>
+                                <th>Concepto</th>
+                                <th class="text-right">Cargo</th>
+                                <th class="text-right">Abono</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-body"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Reportes -->
+            <section class="card reportes">
+                <div class="card-header">
+                    <h2>📈 Reportes Financieros</h2>
+                    <div class="card-actions">
+                        <button onclick="limpiarReportes()" class="btn-small btn-secondary">🗑 Limpiar</button>
+                    </div>
+                </div>
+                
+                <div class="report-grid">
+                    <button onclick="generarBalanzaComprobacion()" class="report-card">
+                        <span class="report-icon">📊</span>
+                        <span class="report-title">Balanza de Comprobación</span>
+                        <span class="report-desc">Verificación de movimientos</span>
+                    </button>
+                    
+                    <button onclick="generarEstadoResultados()" class="report-card">
+                        <span class="report-icon">📈</span>
+                        <span class="report-title">Estado de Resultados</span>
+                        <span class="report-desc">Pérdidas y Ganancias</span>
+                    </button>
+                    
+                    <button onclick="generarBalanceGeneral()" class="report-card">
+                        <span class="report-icon">⚖</span>
+                        <span class="report-title">Balance General</span>
+                        <span class="report-desc">Situación financiera</span>
+                    </button>
+                    
+                    <button onclick="generarLibroDiario()" class="report-card">
+                        <span class="report-icon">📖</span>
+                        <span class="report-title">Libro Diario</span>
+                        <span class="report-desc">Transacciones por fecha</span>
+                    </button>
+                    
+                    <button onclick="generarLibroMayor()" class="report-card">
+                        <span class="report-icon">📚</span>
+                        <span class="report-title">Libro Mayor</span>
+                        <span class="report-desc">Movimientos por cuenta</span>
+                    </button>
+                    
+                    <button onclick="generarResumenEjecutivo()" class="report-card">
+                        <span class="report-icon">📋</span>
+                        <span class="report-title">Resumen Ejecutivo</span>
+                        <span class="report-desc">Vista general</span>
+                    </button>
+                </div>
+                
+                <div id="report-container" class="report-container"></div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Modal Arqueo de Caja -->
+    <div id="arqueo-modal" class="modal hidden">
+        <div class="modal-content arqueo-content">
+            <div class="modal-header">
+                <h2>💰 Arqueo de Caja</h2>
+                <button class="close-btn" onclick="cerrarArqueoCaja()">×</button>
+            </div>
+            
+            <div class="arqueo-container" id="arqueo-content">
+                <div class="arqueo-header">
+                    <h1>Subes S.A</h1>
+                    <div class="subtitle">Sistema de Arqueo de Caja</div>
+                    <div class="date-display" id="current-date">Cargando fecha...</div>
+                    <div class="user-info">
+                        Elaborado por: Quezada Beltran Iván Antonio 6M - Matrícula: 100011928
+                    </div>
+                </div>
+                
+                <div class="arqueo-section">
+                    <div class="section-title">Billetes</div>
+                    <table id="bills-table">
+                        <thead>
+                            <tr>
+                                <th>Denominación</th>
+                                <th>Cantidad</th>
+                                <th>Subtotal</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="currency-cell">$1,000</td>
+                                <td><input type="number" value="100" min="0" class="quantity"></td>
+                                <td class="subtotal currency-cell">$100,000</td>
+                            </tr>
+                            <tr>
+                                <td class="currency-cell">$500</td>
+                                <td><input type="number" value="100" min="0" class="quantity"></td>
+                                <td class="subtotal currency-cell">$50,000</td>
+                            </tr>
+                            <tr>
+                                <td class="currency-cell">$200</td>
+                                <td><input type="number" value="276" min="0" class="quantity"></td>
+                                <td class="subtotal currency-cell">$55,200</td>
+                            </tr>
+                            <tr>
+                                <td class="currency-cell">$100</td>
+                                <td><input type="number" value="0" min="0" class="quantity"></td>
+                                <td class="subtotal currency-cell">$0</td>
+                            </tr>
+                            <tr>
+                                <td class="currency-cell">$50</td>
+                                <td><input type="number" value="40" min="0" class="quantity"></td>
+                                <td class="subtotal currency-cell">$2,000</td>
+                            </tr>
+                            <tr>
+                                <td class="currency-cell">$20</td>
+                                <td><input type="number" value="40" min="0" class="quantity"></td>
+                                <td class="subtotal currency-cell">$800</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="arqueo-section">
+                    <div class="section-title">Monedas</div>
+                    <table id="coins-table">
+                        <thead>
+                            <tr>
+                                <th>Denominación</th>
+                                <th>Cantidad</th>
+                                <th>Subtotal</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="currency-cell">$10</td>
+                                <td><input type="number" value="45" min="0" class="quantity"></td>
+                                <td class="subtotal currency-cell">$450</td>
+                            </tr>
+                            <tr>
+                                <td class="currency-cell">$5</td>
+                                <td><input type="number" value="100" min="0" class="quantity"></td>
+                                <td class="subtotal currency-cell">$500</td>
+                            </tr>
+                            <tr>
+                                <td class="currency-cell">$2</td>
+                                <td><input type="number" value="200" min="0" class="quantity"></td>
+                                <td class="subtotal currency-cell">$400</td>
+                            </tr>
+                            <tr>
+                                <td class="currency-cell">$1</td>
+                                <td><input type="number" value="1000" min="0" class="quantity"></td>
+                                <td class="subtotal currency-cell">$1,000</td>
+                            </tr>
+                            <tr>
+                                <td class="currency-cell">$0.50</td>
+                                <td><input type="number" value="1000" min="0" class="quantity"></td>
+                                <td class="subtotal currency-cell">$500</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="arqueo-totals">
+                    <h2>Total en Caja</h2>
+                    <div class="total-display" id="total-amount">$220,000</div>
+                    
+                    <div class="summary-cards">
+                        <div class="summary-card">
+                            <h3>Total Billetes</h3>
+                            <div class="amount" id="total-bills">$208,000</div>
+                        </div>
+                        <div class="summary-card">
+                            <h3>Total Monedas</h3>
+                            <div class="amount" id="total-coins">$2,850</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="arqueo-signatures">
+                    <div class="signature-box">
+                        <h3>Elaborado por</h3>
+                        <div class="signature-container">
+                            <canvas class="signature-pad" id="elaborado-signature" width="300" height="120"></canvas>
+                        </div>
+                        <div class="signature-name">Quezada Beltran Iván Antonio</div>
+                        <div class="signature-instruction">Haz clic y arrastra para firmar</div>
+                        <button class="clear-signature" onclick="clearSignature('elaborado')">Limpiar Firma</button>
+                    </div>
+                    <div class="signature-box">
+                        <h3>Revisado por</h3>
+                        <div class="signature-container">
+                            <canvas class="signature-pad" id="revisado-signature" width="300" height="120"></canvas>
+                        </div>
+                        <input type="text" id="revisor-name" placeholder="Nombre del revisor" class="signature-name">
+                        <div class="signature-instruction">Haz clic y arrastra para firmar</div>
+                        <button class="clear-signature" onclick="clearSignature('revisado')">Limpiar Firma</button>
+                    </div>
+                </div>
+                
+                <div class="arqueo-actions">
+                    <button class="btn-secondary" id="reset-btn">Reiniciar</button>
+                    <button class="btn-secondary" id="clear-btn">Limpiar</button>
+                    <button class="btn-pdf" id="pdf-btn">Descargar PDF</button>
+                    <button class="btn-primary" id="save-arqueo-btn">Guardar Arqueo</button>
+                </div>
+                
+                <div class="arqueo-footer">
+                    Subes S.A &copy; 2025 - Sistema de Control de Caja
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <div class="footer-content">
+            <p>💼 Sistema Contable Profesional — Desarrollado con JavaScript • LocalStorage</p>
+            <div class="footer-stats">
+                <span id="footer-transactions">Transacciones: 0</span>
+                <span id="footer-accounts">Cuentas: 0</span>
+                <span id="footer-balance">Balance: $0.00</span>
+            </div>
+        </div>
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+</html>
